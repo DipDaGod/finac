@@ -8,7 +8,10 @@ import {
 import {
   doc, getDoc, setDoc, onSnapshot
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { auth, db } from "./firebase-init.js";
+import {
+  ref, uploadBytes, getDownloadURL
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
+import { auth, db, storage } from "./firebase-init.js";
 import { openAuthModal } from "./auth-widget.js";
 
 const signedOutState = document.getElementById('signedOutState');
@@ -34,7 +37,7 @@ const editProfileError = document.getElementById('editProfileError');
 const editFullName = document.getElementById('editFullName');
 const editUsername = document.getElementById('editUsername');
 const editUsernameStatus = document.getElementById('editUsernameStatus');
-const editPhotoURL = document.getElementById('editPhotoURL');
+const editPhotoFile = document.getElementById('editPhotoFile');
 const editAvatarPreview = document.getElementById('editAvatarPreview');
 const editSaveBtn = document.getElementById('editSaveBtn');
 
@@ -111,7 +114,7 @@ editProfileBtn.addEventListener('click', () => {
   if(!currentUserData) return;
   editFullName.value = currentUserData.fullName || '';
   editUsername.value = currentUserData.username || '';
-  editPhotoURL.value = currentUserData.photoURL || '';
+  editPhotoFile.value = '';
   editAvatarPreview.innerHTML = currentUserData.photoURL
     ? `<img src="${currentUserData.photoURL}" alt="" />`
     : (currentUserData.fullName || '?').charAt(0).toUpperCase();
@@ -126,10 +129,14 @@ editProfileModalOverlay.addEventListener('click', (e) => {
   if(e.target === editProfileModalOverlay) editProfileModalOverlay.classList.remove('open');
 });
 
-editPhotoURL.addEventListener('input', () => {
-  editAvatarPreview.innerHTML = editPhotoURL.value
-    ? `<img src="${editPhotoURL.value}" alt="" onerror="this.parentElement.textContent='?'" />`
-    : (editFullName.value || '?').charAt(0).toUpperCase();
+editPhotoFile.addEventListener('change', () => {
+  const file = editPhotoFile.files[0];
+  if(file){
+    const objectUrl = URL.createObjectURL(file);
+    editAvatarPreview.innerHTML = `<img src="${objectUrl}" alt="" />`;
+  } else {
+    editAvatarPreview.innerHTML = (editFullName.value || '?').charAt(0).toUpperCase();
+  }
 });
 
 editUsername.addEventListener('input', () => {
@@ -178,7 +185,7 @@ editProfileForm.addEventListener('submit', async (e) => {
 
   const fullName = editFullName.value.trim();
   const clean = normalizeUsername(editUsername.value);
-  const photoURL = editPhotoURL.value.trim();
+  const file = editPhotoFile.files[0];
 
   if(!fullName || clean.length < 3){
     editProfileError.textContent = 'Fill in your name and a valid username.';
@@ -207,11 +214,21 @@ editProfileForm.addEventListener('submit', async (e) => {
       // this edit simple for the hackathon build — clean it up server-side later
       // (e.g. a Cloud Function) if you want old usernames freed for reuse.
     }
+
+    let photoURL = currentUserData.photoURL || null;
+    if(file){
+      editSaveBtn.textContent = 'Uploading photo…';
+      const fileRef = ref(storage, `profile-pictures/${user.uid}`);
+      await uploadBytes(fileRef, file);
+      photoURL = await getDownloadURL(fileRef);
+      editSaveBtn.textContent = 'Saving…';
+    }
+
     await setDoc(doc(db, 'users', user.uid), {
       ...currentUserData,
       fullName,
       username: clean,
-      photoURL: photoURL || null
+      photoURL
     }, { merge: true });
     editProfileModalOverlay.classList.remove('open');
   } catch(err){

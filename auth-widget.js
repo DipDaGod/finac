@@ -16,7 +16,10 @@ import {
 import {
   doc, getDoc, setDoc, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { auth, db, googleProvider } from "./firebase-init.js";
+import {
+  ref, uploadBytes, getDownloadURL
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
+import { auth, db, storage, googleProvider } from "./firebase-init.js";
 
 // --- Mobile nav toggle (safe no-op if not present on a page) ---
 const menuToggle = document.getElementById('menuToggle');
@@ -238,6 +241,19 @@ const profileUsername = document.getElementById('profileUsername');
 const profileUsernameStatus = document.getElementById('profileUsernameStatus');
 const profileSetupError = document.getElementById('profileSetupError');
 const profileSaveBtn = document.getElementById('profileSaveBtn');
+const profilePhotoFile = document.getElementById('profilePhotoFile');
+const profileAvatarPreview = document.getElementById('profileAvatarPreview');
+
+if (profilePhotoFile) {
+  profilePhotoFile.addEventListener('change', () => {
+    const file = profilePhotoFile.files[0];
+    if(file){
+      profileAvatarPreview.innerHTML = `<img src="${URL.createObjectURL(file)}" alt="" />`;
+    } else {
+      profileAvatarPreview.textContent = '?';
+    }
+  });
+}
 
 let usernameCheckTimer = null;
 let usernameAvailable = false;
@@ -305,13 +321,24 @@ if (profileUsername) {
         profileSetupError.classList.add('show');
         return;
       }
+
+      let photoURL = user.photoURL || null;
+      const file = profilePhotoFile && profilePhotoFile.files[0];
+      if(file){
+        profileSaveBtn.textContent = 'Uploading photo…';
+        const fileRef = ref(storage, `profile-pictures/${user.uid}`);
+        await uploadBytes(fileRef, file);
+        photoURL = await getDownloadURL(fileRef);
+        profileSaveBtn.textContent = 'Saving…';
+      }
+
       await setDoc(doc(db, 'usernames', clean), { uid: user.uid });
       await setDoc(doc(db, 'users', user.uid), {
         fullName,
         username: clean,
         email: user.email || null,
         phoneNumber: user.phoneNumber || null,
-        photoURL: user.photoURL || null,
+        photoURL,
         totalSavings: 0,
         totalExpenses: 0,
         communityPosts: 0,
@@ -342,6 +369,8 @@ onAuthStateChanged(auth, async (user) => {
         profileFullName.value = '';
         profileUsername.value = '';
         profileUsernameStatus.textContent = '';
+        if(profilePhotoFile) profilePhotoFile.value = '';
+        if(profileAvatarPreview) profileAvatarPreview.innerHTML = '?';
         profileModalOverlay.classList.add('open');
       }
     } catch(err){

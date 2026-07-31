@@ -40,7 +40,7 @@
   <section>
     <div class="wrap">
 
-      <div id="signedOutState" style="display:none; text-align:center; padding:60px 0;">
+      <div id="signedOutState" style="text-align:center; padding:60px 0;">
         <p style="font-family:var(--font-ledger); color:var(--text-soft); margin-bottom:20px;">Sign in to view your profile.</p>
         <button class="btn-stamp" id="profileSigninBtn">Sign In / Sign Up</button>
       </div>
@@ -103,7 +103,7 @@
     <div class="footer-grid">
       <div>
         <span class="brand"><span class="seal-mini">F</span> FINAC</span>
-        <p style="margin:8px 0 0; max-width:36ch;">A project by Lakshmipat Academy (LSA).<br>Dhairya Khetan &middot; Aarav Agarwal</p>
+        <p style="margin:8px 0 0; max-width:36ch;">A project by Lakshmipat Singhania Academy (LSA).<br>Dhairya Khetan &middot; Aarav Agarwal</p>
       </div>
       <div class="disclaimer-box">
         <b>Disclaimer:</b> Finac is an educational platform and does not take or guarantee profits/losses made. Users are advised to conduct their own research too.
@@ -176,6 +176,13 @@
     <p class="modal-sub">Pick a username so the community can find you.</p>
     <div class="auth-error" id="profileSetupError"></div>
     <form id="profileSetupForm">
+      <div class="avatar-edit-row">
+        <div class="avatar-circle" id="profileAvatarPreview">?</div>
+        <div class="field" style="flex:1; margin-bottom:0;">
+          <label for="profilePhotoFile">Profile picture (optional)</label>
+          <input type="file" id="profilePhotoFile" accept="image/*" />
+        </div>
+      </div>
       <div class="field">
         <label for="profileFullName">Full name</label>
         <input type="text" id="profileFullName" required />
@@ -201,8 +208,8 @@
       <div class="avatar-edit-row">
         <div class="avatar-circle" id="editAvatarPreview">?</div>
         <div class="field" style="flex:1; margin-bottom:0;">
-          <label for="editPhotoURL">Profile picture URL</label>
-          <input type="url" id="editPhotoURL" placeholder="https://..." />
+          <label for="editPhotoFile">Profile picture</label>
+          <input type="file" id="editPhotoFile" accept="image/*" />
         </div>
       </div>
       <div class="field">
