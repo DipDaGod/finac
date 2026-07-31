@@ -49,7 +49,7 @@
           <div class="avatar-circle" id="avatarCircle">?</div>
           <div>
             <h2 id="displayFullName">—</h2>
-            <p class="username" id="displayUsername">@—</p>
+            <p class="username"><span id="displayUsername">@—</span><span class="admin-badge" id="adminBadge" style="display:none;">ADMIN</span></p>
             <p class="email" id="displayEmail">—</p>
           </div>
           <div class="profile-actions">
@@ -90,6 +90,22 @@
           <span class="streak-num" id="statStreak">0</span>
           <span class="streak-label">days active in a row</span>
         </div>
+
+        <div class="section-head-tab">
+          <h2 class="section-title" style="font-size:1.3rem;">🚫 Blocked Members</h2>
+        </div>
+        <div style="height:20px"></div>
+        <p style="font-family:var(--font-ledger); font-size:0.8rem; color:var(--text-faint); margin-bottom:10px;">People you won't see posts from</p>
+        <div class="blocked-list" id="blockedList">
+          <span style="font-family:var(--font-ledger); color:var(--text-faint); font-size:0.85rem;">You haven't blocked anyone.</span>
+        </div>
+
+        <div class="section-head-tab" id="adminSectionHead" style="display:none;">
+          <h2 class="section-title" style="font-size:1.3rem;">🛡️ Admin — All Members</h2>
+        </div>
+        <div style="height:20px; display:none;" id="adminSpacer"></div>
+        <p style="font-family:var(--font-ledger); font-size:0.8rem; color:var(--text-faint); margin-bottom:10px; display:none;" id="adminHint">Signed in as @test — you can remove any member's profile.</p>
+        <div class="admin-user-list" id="adminUserList" style="display:none;"></div>
 
       </div>
     </div>

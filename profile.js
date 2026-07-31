@@ -6,7 +6,7 @@ import {
   signOut
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
-  doc, getDoc, setDoc, onSnapshot
+  doc, getDoc, setDoc, onSnapshot, collection, updateDoc, deleteDoc, arrayRemove
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   ref, uploadBytes, getDownloadURL
@@ -28,6 +28,13 @@ const statExpenses = document.getElementById('statExpenses');
 const statPosts = document.getElementById('statPosts');
 const badgeRow = document.getElementById('badgeRow');
 const statStreak = document.getElementById('statStreak');
+const adminBadge = document.getElementById('adminBadge');
+
+const blockedList = document.getElementById('blockedList');
+const adminSectionHead = document.getElementById('adminSectionHead');
+const adminSpacer = document.getElementById('adminSpacer');
+const adminHint = document.getElementById('adminHint');
+const adminUserList = document.getElementById('adminUserList');
 
 const editProfileBtn = document.getElementById('editProfileBtn');
 const editProfileModalOverlay = document.getElementById('editProfileModalOverlay');
@@ -82,7 +89,98 @@ function renderProfile(data){
     badgeRow.innerHTML = '<span style="font-family:var(--font-ledger); color:var(--text-faint); font-size:0.85rem;">No badges yet.</span>';
   }
   statStreak.textContent = Number(data.streak || 0);
+
+  const isAdmin = data.username === 'test';
+  adminBadge.style.display = isAdmin ? 'inline-block' : 'none';
+  adminSectionHead.style.display = isAdmin ? 'flex' : 'none';
+  adminSpacer.style.display = isAdmin ? 'block' : 'none';
+  adminHint.style.display = isAdmin ? 'block' : 'none';
+  adminUserList.style.display = isAdmin ? 'grid' : 'none';
+
+  renderBlockedList();
+  renderAdminList();
 }
+
+// --- Blocked members + admin panel (all backed by the 'users' collection) ---
+let allMembersCache = [];
+onSnapshot(collection(db, 'users'), (snapshot) => {
+  allMembersCache = snapshot.docs.map((memberDoc) => ({ id: memberDoc.id, ...memberDoc.data() }));
+  renderBlockedList();
+  renderAdminList();
+}, (error) => console.error('Member directory failed:', error.message));
+
+function renderBlockedList(){
+  if(!currentUserData) return;
+  const blocked = Array.isArray(currentUserData.blockedUsers) ? currentUserData.blockedUsers : [];
+  if(!blocked.length){
+    blockedList.innerHTML = '<span style="font-family:var(--font-ledger); color:var(--text-faint); font-size:0.85rem;">You haven\'t blocked anyone.</span>';
+    return;
+  }
+  blockedList.innerHTML = '';
+  blocked.forEach((uid) => {
+    const person = allMembersCache.find((member) => member.id === uid);
+    const row = document.createElement('div');
+    row.className = 'blocked-row';
+    row.innerHTML = '<div><div class="row-name"></div><div class="row-handle"></div></div><button type="button" class="row-btn unblock">Unblock</button>';
+    row.dataset.uid = uid;
+    row.querySelector('.row-name').textContent = person?.fullName || 'Former member';
+    row.querySelector('.row-handle').textContent = `@${person?.username || 'unknown'}`;
+    blockedList.appendChild(row);
+  });
+}
+
+blockedList.addEventListener('click', async (event) => {
+  const btn = event.target.closest('.unblock');
+  if(!btn || !auth.currentUser) return;
+  const uid = btn.closest('.blocked-row').dataset.uid;
+  try{
+    await updateDoc(doc(db, 'users', auth.currentUser.uid), { blockedUsers: arrayRemove(uid) });
+  } catch(error){
+    console.error('Unblock failed:', error.message);
+  }
+});
+
+function renderAdminList(){
+  if(!currentUserData || currentUserData.username !== 'test') return;
+  adminUserList.innerHTML = '';
+  allMembersCache
+    .filter((member) => member.id !== auth.currentUser?.uid)
+    .forEach((member) => {
+      const row = document.createElement('div');
+      row.className = 'admin-user-row';
+      row.innerHTML = '<div><div class="row-name"></div><div class="row-handle"></div></div><button type="button" class="row-btn delete-account-btn">Delete Account</button>';
+      row.dataset.uid = member.id;
+      row.dataset.username = member.username || '';
+      row.querySelector('.row-name').textContent = member.fullName || 'Unnamed';
+      row.querySelector('.row-handle').textContent = `@${member.username || 'unknown'}`;
+      adminUserList.appendChild(row);
+    });
+}
+
+adminUserList.addEventListener('click', async (event) => {
+  const btn = event.target.closest('.delete-account-btn');
+  if(!btn) return;
+  const row = btn.closest('.admin-user-row');
+  const uid = row.dataset.uid;
+  const username = row.dataset.username;
+  const confirmed = confirm(
+    "Delete this member's Finac profile and free up their username?\n\n" +
+    'Note: this removes their profile data from the app, but it does NOT delete ' +
+    'their underlying login (email/phone/Google) — that requires a server-side ' +
+    'step with the Firebase Admin SDK, which client-side code cannot perform.'
+  );
+  if(!confirmed) return;
+  btn.disabled = true;
+  btn.textContent = 'Deleting…';
+  try{
+    if(username) await deleteDoc(doc(db, 'usernames', username));
+    await deleteDoc(doc(db, 'users', uid));
+  } catch(error){
+    alert('Could not delete this account: ' + error.message);
+    btn.disabled = false;
+    btn.textContent = 'Delete Account';
+  }
+});
 
 window.addEventListener('finac-auth', (e) => {
   const user = e.detail.user;

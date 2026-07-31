@@ -3,7 +3,7 @@
 
 import { auth, db } from './firebase-init.js';
 import { openAuthModal } from './auth-widget.js';
-import { addDoc, collection, doc, getDoc, limit, onSnapshot, orderBy, query, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { addDoc, arrayUnion, collection, deleteDoc, doc, getDoc, limit, onSnapshot, orderBy, query, serverTimestamp, updateDoc } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 const symbols = ['AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL'];
 const fallbackQuotes = {
@@ -14,6 +14,35 @@ const fallbackNews = [
   'Three ways to read a company earnings call without getting lost in jargon.',
   'A beginner’s checklist before acting on a market headline.'
 ];
+
+// Sample community posts. These render at the end of the live feed (or as the
+// whole feed if it's empty) so the page never looks bare. One is deliberately
+// written as a misleading "guaranteed returns / insider tip" post so the
+// misinformation badge below has something realistic to demonstrate on.
+const MISLEADING_TOOLTIP = 'We flag posts that make unverifiable claims — guaranteed returns, insider tips, "sure thing" trades — so members can spot financial misinformation before it costs them money. Always verify claims independently and never act on a tip alone.';
+const demoPosts = [
+  {
+    id: 'demo-priya-sip', uid: 'demo-priya', fullName: 'Priya Sharma', username: 'priya.invests',
+    timeLabel: '2h ago',
+    text: 'Started my first SIP in a Nifty 50 index fund this month — ₹2,000/month, nothing fancy. Plan is to automate it and stop checking the NAV every day. Compounding needs boring patience more than perfect timing.'
+  },
+  {
+    id: 'demo-rohan-trade', uid: 'demo-rohan', fullName: 'Rohan Mehta', username: 'rohanm_trades',
+    timeLabel: '6h ago', type: 'trade', ticker: 'INFY', entry: '₹1,410', exit: '₹1,468', pnl: '+₹2,900',
+    text: 'Booked a small swing on Infosys after the earnings beat. Sized it at 2% of the portfolio since IT sentiment has been choppy — small wins add up, no need to bet the account on one setup.'
+  },
+  {
+    id: 'demo-anita-lesson', uid: 'demo-anita', fullName: 'Anita Rao', username: 'anita_learns',
+    timeLabel: '9h ago',
+    text: 'Lesson from last quarter: I sold a solid long-term holding out of panic during a 5% dip and missed the recovery. Writing down my thesis before I buy anything now, so future me has something to check against when it gets scary.'
+  },
+  {
+    id: 'demo-vikram-misleading', uid: 'demo-vikram', fullName: 'Vikram Malhotra', username: 'vikram.tips',
+    timeLabel: '1d ago', misleading: true,
+    text: '🚨 GUARANTEED 10X ALERT 🚨 A friend who works at the company just tipped me off — this microcap is about to get acquired next week and the stock will explode. I am putting my ENTIRE savings in at market open tomorrow. This is a sure thing, get in before the news drops!'
+  }
+];
+const dismissedDemoIds = new Set();
 
 const tickerTape = document.getElementById('tickerTape');
 const marketRows = document.getElementById('marketRows');
@@ -31,14 +60,20 @@ function formatPrice(value){
 function changeClass(change){ return Number(change) >= 0 ? 'dash-positive' : 'dash-negative'; }
 function signedChange(change){ return `${Number(change) >= 0 ? '+' : ''}${Number(change || 0).toFixed(2)}%`; }
 
-function renderQuotes(quotes, isLive){
-  tickerTape.replaceChildren(...symbols.map((symbol) => {
+function buildTickerItems(quotes){
+  return symbols.map((symbol) => {
     const quote = quotes[symbol];
     const item = document.createElement('span');
     item.className = 'dash-ticker-item';
     item.innerHTML = `<b class="dash-ticker-symbol">${symbol}</b><span>${formatPrice(quote.c)}</span><strong class="${changeClass(quote.dp)}">${signedChange(quote.dp)}</strong>`;
     return item;
-  }));
+  });
+}
+
+function renderQuotes(quotes, isLive){
+  // Render the ticker twice back-to-back so the CSS animation (which scrolls
+  // exactly -50%) loops seamlessly with no visible jump.
+  tickerTape.replaceChildren(...buildTickerItems(quotes), ...buildTickerItems(quotes));
 
   marketRows.replaceChildren(...symbols.map((symbol) => {
     const quote = quotes[symbol];
@@ -85,12 +120,22 @@ function renderNews(items){
 
 function renderPost(post){
   const article = document.createElement('article');
-  article.className = 'dash-post';
+  article.className = 'dash-post' + (post.misleading ? ' dash-post-misleading' : '');
+  article.dataset.postUid = post.uid || '';
+  article.dataset.postId = post.id || '';
+  article.dataset.demo = demoPosts.some((d) => d.id === post.id) ? 'true' : 'false';
+
   const label = post.fullName || post.username || 'Finac member';
   const initial = label.charAt(0).toUpperCase();
   const date = post.createdAt?.toDate?.();
-  const time = date ? new Intl.DateTimeFormat('en', { month:'short', day:'numeric' }).format(date) : 'Just now';
-  article.innerHTML = `<div class="dash-post-avatar"></div><div><div class="dash-post-meta"><b></b><span></span><time></time></div><p></p><div class="dash-trade-slot"></div><div class="dash-post-actions">♡ Discuss&nbsp;&nbsp;&nbsp;↗ Share&nbsp;&nbsp;&nbsp;⌑ Save</div></div>`;
+  const time = post.timeLabel || (date ? new Intl.DateTimeFormat('en', { month:'short', day:'numeric' }).format(date) : 'Just now');
+
+  article.innerHTML = `${post.misleading ? '<div class="misleading-badge" tabindex="0">MISLEADING/UNVERIFYABLE INFO<span class="misleading-tooltip"></span></div>' : ''}<div class="dash-post-avatar"></div><div><div class="dash-post-meta"><b></b><span></span><time></time></div><p></p><div class="dash-trade-slot"></div><div class="dash-post-actions"><span>♡ Discuss</span><span>↗ Share</span><span>⌑ Save</span></div></div>`;
+
+  if(post.misleading){
+    article.querySelector('.misleading-tooltip').textContent = MISLEADING_TOOLTIP;
+  }
+
   const avatar = article.querySelector('.dash-post-avatar');
   if(post.photoURL){
     const image = document.createElement('img'); image.src = post.photoURL; image.alt = ''; avatar.appendChild(image);
@@ -117,43 +162,118 @@ function renderPost(post){
     slot.querySelectorAll('.dash-trade-prices > div > b')[1].textContent = post.exit || '—';
     slot.querySelector('strong').textContent = post.pnl || '';
   }
+
+  const actions = article.querySelector('.dash-post-actions');
+  const isOwnPost = auth.currentUser && post.uid && post.uid === auth.currentUser.uid;
+  if(auth.currentUser && post.uid && !isOwnPost){
+    const blockBtn = document.createElement('button');
+    blockBtn.type = 'button';
+    blockBtn.className = 'post-action-btn block-post-btn';
+    blockBtn.textContent = '🚫 Block';
+    actions.appendChild(blockBtn);
+  }
+  if(isAdmin){
+    const deleteBtn = document.createElement('button');
+    deleteBtn.type = 'button';
+    deleteBtn.className = 'post-action-btn delete-post-btn';
+    deleteBtn.textContent = '🗑 Delete';
+    actions.appendChild(deleteBtn);
+  }
+
   return article;
 }
 
+// --- Feed state: live Firestore posts + demo posts, minus anything blocked ---
 let allPosts = [];
-function renderFeed(posts){
-  if(!posts.length){
-    dashboardFeed.innerHTML = '<p class="dash-empty">No community posts yet. Be the first to share an insight.</p>';
-    return;
-  }
-  dashboardFeed.replaceChildren(...posts.map(renderPost));
-}
+let isAdmin = false;
+let blockedUids = [];
+let unsubscribeCurrentUserDoc = null;
 
-onSnapshot(query(collection(db, 'communityPosts'), orderBy('createdAt', 'desc'), limit(30)), (snapshot) => {
-  allPosts = snapshot.docs.map((entry) => entry.data());
-  applySearchFilter();
-}, (error) => {
-  console.error('Dashboard feed failed:', error.message);
-  dashboardFeed.innerHTML = '<p class="dash-empty">The community feed is unavailable right now.</p>';
-});
+function visiblePosts(term){
+  const combined = [...allPosts, ...demoPosts.filter((p) => !dismissedDemoIds.has(p.id))]
+    .filter((post) => !blockedUids.includes(post.uid));
+  if(!term) return combined;
+  return combined.filter((post) => {
+    const haystack = `${post.text || ''} ${post.fullName || ''} ${post.username || ''} ${post.ticker || ''}`.toLowerCase();
+    return haystack.includes(term);
+  });
+}
 
 // The dashboard search box doubles as the site-wide search — it filters the
 // live feed by post text, author name, or username (this replaces the member
 // search that used to live on the now-removed community page).
 function applySearchFilter(){
   const term = dashboardSearch.value.trim().toLowerCase();
-  if(!term){ renderFeed(allPosts); return; }
-  const filtered = allPosts.filter((post) => {
-    const haystack = `${post.text || ''} ${post.fullName || ''} ${post.username || ''} ${post.ticker || ''}`.toLowerCase();
-    return haystack.includes(term);
-  });
-  if(!filtered.length){
-    dashboardFeed.innerHTML = '<p class="dash-empty">No posts match your search.</p>';
-  } else {
-    dashboardFeed.replaceChildren(...filtered.map(renderPost));
+  const posts = visiblePosts(term);
+  if(!posts.length){
+    dashboardFeed.innerHTML = term
+      ? '<p class="dash-empty">No posts match your search.</p>'
+      : '<p class="dash-empty">No community posts yet. Be the first to share an insight.</p>';
+    return;
   }
+  dashboardFeed.replaceChildren(...posts.map(renderPost));
 }
 dashboardSearch.addEventListener('input', applySearchFilter);
+
+onSnapshot(query(collection(db, 'communityPosts'), orderBy('createdAt', 'desc'), limit(30)), (snapshot) => {
+  allPosts = snapshot.docs.map((entry) => ({ id: entry.id, ...entry.data() }));
+  applySearchFilter();
+}, (error) => {
+  console.error('Dashboard feed failed:', error.message);
+  dashboardFeed.innerHTML = '<p class="dash-empty">The community feed is unavailable right now.</p>';
+});
+
+// Track the signed-in member's admin flag (username "test") and block list,
+// so the feed re-renders with the right actions whenever either changes.
+window.addEventListener('finac-auth', (event) => {
+  if(unsubscribeCurrentUserDoc){ unsubscribeCurrentUserDoc(); unsubscribeCurrentUserDoc = null; }
+  const user = event.detail.user;
+  if(!user){
+    isAdmin = false;
+    blockedUids = [];
+    applySearchFilter();
+    return;
+  }
+  unsubscribeCurrentUserDoc = onSnapshot(doc(db, 'users', user.uid), (snap) => {
+    const data = snap.exists() ? snap.data() : {};
+    isAdmin = data.username === 'test';
+    blockedUids = Array.isArray(data.blockedUsers) ? data.blockedUsers : [];
+    applySearchFilter();
+  }, (error) => console.error('Could not load account state:', error.message));
+});
+
+// Delegate clicks for Block / Delete actions on rendered posts.
+dashboardFeed.addEventListener('click', async (event) => {
+  const card = event.target.closest('.dash-post');
+  if(!card) return;
+
+  if(event.target.closest('.block-post-btn')){
+    const targetUid = card.dataset.postUid;
+    if(!targetUid || !auth.currentUser) return;
+    if(!confirm('Block this member? You will no longer see their posts.')) return;
+    try{
+      await updateDoc(doc(db, 'users', auth.currentUser.uid), { blockedUsers: arrayUnion(targetUid) });
+    } catch(error){
+      console.error('Block failed:', error.message);
+    }
+    return;
+  }
+
+  if(event.target.closest('.delete-post-btn')){
+    if(!isAdmin) return;
+    if(!confirm('Delete this post?')) return;
+    if(card.dataset.demo === 'true'){
+      dismissedDemoIds.add(card.dataset.postId);
+      applySearchFilter();
+    } else {
+      try{
+        await deleteDoc(doc(db, 'communityPosts', card.dataset.postId));
+      } catch(error){
+        console.error('Delete failed:', error.message);
+      }
+    }
+  }
+});
 
 // --- Compose modal: New Post / Log Trade ---
 const composeModalOverlay = document.getElementById('composeModalOverlay');
