@@ -42,7 +42,7 @@
 
       <div id="signedOutState" style="text-align:center; padding:60px 0;">
         <p style="font-family:var(--font-ledger); color:var(--text-soft); margin-bottom:20px;">Sign in to view your profile.</p>
-        <button class="btn-stamp" id="profileSigninBtn">Sign In / Sign Up</button>
+        <button class="btn-stamp" id="profileSigninBtn">Log In / Sign Up</button>
       </div>
 
       <div id="dashboardState" style="display:none;">
@@ -117,7 +117,7 @@
 <div class="modal-overlay" id="modalOverlay">
   <div class="modal-box">
     <button class="modal-close" id="modalClose" aria-label="Close">&times;</button>
-    <h3 id="modalTitle">Sign in to Finac</h3>
+    <h3 id="modalTitle">Log in to Finac</h3>
     <p class="modal-sub" id="modalSub">Welcome back — pick up where you left off.</p>
     <div class="auth-error" id="authError"></div>
 
@@ -135,7 +135,7 @@
         <label for="authPassword">Password</label>
         <input type="password" id="authPassword" required minlength="6" autocomplete="current-password" />
       </div>
-      <button type="submit" class="modal-submit" id="authSubmitBtn">Sign In</button>
+      <button type="submit" class="modal-submit" id="authSubmitBtn">Log In</button>
     </form>
 
     <form id="phoneForm" style="display:none;" onsubmit="return false;">
@@ -147,8 +147,15 @@
       <p class="phone-hint" id="phoneStepHint"></p>
       <div id="otpSection" style="display:none;">
         <div class="field">
-          <label for="otpCode">Verification code</label>
-          <input type="text" inputmode="numeric" id="otpCode" placeholder="6-digit code" />
+          <label>Verification code</label>
+          <div class="otp-boxes" id="otpBoxes">
+            <input type="text" inputmode="numeric" maxlength="1" class="otp-box" data-otp-index="0" autocomplete="one-time-code" />
+            <input type="text" inputmode="numeric" maxlength="1" class="otp-box" data-otp-index="1" />
+            <input type="text" inputmode="numeric" maxlength="1" class="otp-box" data-otp-index="2" />
+            <input type="text" inputmode="numeric" maxlength="1" class="otp-box" data-otp-index="3" />
+            <input type="text" inputmode="numeric" maxlength="1" class="otp-box" data-otp-index="4" />
+            <input type="text" inputmode="numeric" maxlength="1" class="otp-box" data-otp-index="5" />
+          </div>
         </div>
         <button type="button" class="modal-submit" id="verifyCodeBtn">Verify Code</button>
       </div>

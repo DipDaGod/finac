@@ -77,8 +77,42 @@ const phoneForm = document.getElementById('phoneForm');
 const phoneNumberInput = document.getElementById('phoneNumber');
 const sendCodeBtn = document.getElementById('sendCodeBtn');
 const otpSection = document.getElementById('otpSection');
-const otpInput = document.getElementById('otpCode');
+const otpBoxes = Array.from(document.querySelectorAll('.otp-box'));
 const verifyCodeBtn = document.getElementById('verifyCodeBtn');
+
+function getOtpValue(){
+  return otpBoxes.map(b => b.value).join('');
+}
+function clearOtpBoxes(){
+  otpBoxes.forEach(b => { b.value = ''; b.classList.remove('filled'); });
+}
+otpBoxes.forEach((box, i) => {
+  box.addEventListener('input', () => {
+    box.value = box.value.replace(/\D/g, '').slice(0, 1);
+    box.classList.toggle('filled', box.value !== '');
+    if(box.value && i < otpBoxes.length - 1){
+      otpBoxes[i + 1].focus();
+    }
+  });
+  box.addEventListener('keydown', (e) => {
+    if(e.key === 'Backspace' && !box.value && i > 0){
+      otpBoxes[i - 1].focus();
+    }
+  });
+  box.addEventListener('paste', (e) => {
+    const pasted = (e.clipboardData || window.clipboardData).getData('text').replace(/\D/g, '');
+    if(!pasted) return;
+    e.preventDefault();
+    pasted.slice(0, otpBoxes.length).split('').forEach((digit, idx) => {
+      if(otpBoxes[idx]){
+        otpBoxes[idx].value = digit;
+        otpBoxes[idx].classList.add('filled');
+      }
+    });
+    const next = otpBoxes[Math.min(pasted.length, otpBoxes.length - 1)];
+    if(next) next.focus();
+  });
+});
 const phoneStepHint = document.getElementById('phoneStepHint');
 
 let mode = 'signin';
@@ -95,6 +129,7 @@ function closeModal(){
   authForm.reset();
   phoneForm.reset();
   otpSection.style.display = 'none';
+  clearOtpBoxes();
   phoneStepHint.textContent = '';
   confirmationResult = null;
 }
@@ -102,9 +137,9 @@ function setMode(next){
   mode = next;
   authError.classList.remove('show');
   if(mode === 'signin'){
-    modalTitle.textContent = 'Sign in to Finac';
+    modalTitle.textContent = 'Log in to Finac';
     modalSub.textContent = 'Welcome back — pick up where you left off.';
-    authSubmitBtn.textContent = 'Sign In';
+    authSubmitBtn.textContent = 'Log In';
     toggleText.textContent = "Don't have an account?";
     toggleModeBtn.textContent = 'Sign Up';
   } else {
@@ -112,7 +147,7 @@ function setMode(next){
     modalSub.textContent = 'Join the Finac community in a few seconds.';
     authSubmitBtn.textContent = 'Sign Up';
     toggleText.textContent = 'Already have an account?';
-    toggleModeBtn.textContent = 'Sign In';
+    toggleModeBtn.textContent = 'Log In';
   }
 }
 function setMethod(next){
@@ -182,14 +217,69 @@ function ensureRecaptcha(){
   return recaptchaVerifier;
 }
 
+// Live-format: if someone has typed "91XXXXXXXXXX" (country code, no +), add the + for them
+// as soon as it's unambiguous (12 digits starting with 91). Doesn't touch anything else
+// while they're still typing, so it never fights their cursor.
+phoneNumberInput.addEventListener('input', () => {
+  const raw = phoneNumberInput.value;
+  if(raw.startsWith('+')) return;
+  const digits = raw.replace(/\D/g, '');
+  if(digits.length === 12 && digits.startsWith('91')){
+    phoneNumberInput.value = '+' + digits;
+  }
+});
+
+// On blur (or right before sending): if it's a bare 10-digit number, assume +91 —
+// most people typing a number here are entering an Indian mobile number without the code.
+function autoFormatPhone(){
+  const raw = phoneNumberInput.value.trim();
+  if(!raw || raw.startsWith('+')) return;
+  const digits = raw.replace(/\D/g, '');
+  if(digits.length === 10){
+    phoneNumberInput.value = '+91' + digits;
+  } else if(digits.length === 11 && digits.startsWith('0')){
+    // common local format: a leading 0 before the 10-digit number
+    phoneNumberInput.value = '+91' + digits.slice(1);
+  } else if(digits.length === 12 && digits.startsWith('91')){
+    phoneNumberInput.value = '+' + digits;
+  }
+}
+phoneNumberInput.addEventListener('blur', autoFormatPhone);
+
+// Fast local validation — catches obvious mistakes instantly, no network round-trip needed.
+function validatePhoneLocal(value){
+  const raw = value.trim();
+  if(!raw){
+    return { valid:false, message: ERROR_MESSAGES['auth/missing-phone-number'] };
+  }
+  if(!raw.startsWith('+')){
+    return { valid:false, message: 'Add a country code, e.g. +91XXXXXXXXXX.' };
+  }
+  const digits = raw.slice(1);
+  if(!digits || !/^\d+$/.test(digits)){
+    return { valid:false, message: 'Only digits are allowed after the +.' };
+  }
+  if(digits.startsWith('91')){
+    const national = digits.slice(2);
+    if(national.length !== 10){
+      return { valid:false, message: `Indian numbers need exactly 10 digits after +91 — yours has ${national.length}.` };
+    }
+  } else if(digits.length < 8 || digits.length > 15){
+    return { valid:false, message: 'That phone number length looks incorrect — double check it.' };
+  }
+  return { valid:true, value: raw };
+}
+
 sendCodeBtn.addEventListener('click', async () => {
-  const phone = phoneNumberInput.value.trim();
   authError.classList.remove('show');
-  if(!phone){
-    authError.textContent = ERROR_MESSAGES['auth/missing-phone-number'];
+  autoFormatPhone();
+  const check = validatePhoneLocal(phoneNumberInput.value);
+  if(!check.valid){
+    authError.textContent = check.message;
     authError.classList.add('show');
     return;
   }
+  const phone = check.value;
   sendCodeBtn.disabled = true;
   sendCodeBtn.textContent = 'Sending…';
   try{
@@ -197,6 +287,8 @@ sendCodeBtn.addEventListener('click', async () => {
     confirmationResult = await signInWithPhoneNumber(auth, phone, verifier);
     otpSection.style.display = 'block';
     phoneStepHint.textContent = `Code sent to ${phone}.`;
+    clearOtpBoxes();
+    otpBoxes[0].focus();
   } catch(err){
     authError.textContent = friendlyError(err);
     authError.classList.add('show');
@@ -212,10 +304,15 @@ sendCodeBtn.addEventListener('click', async () => {
 });
 
 verifyCodeBtn.addEventListener('click', async () => {
-  const code = otpInput.value.trim();
+  const code = getOtpValue();
   authError.classList.remove('show');
   if(!confirmationResult){
     authError.textContent = 'Request a code first.';
+    authError.classList.add('show');
+    return;
+  }
+  if(code.length !== 6){
+    authError.textContent = 'Enter all 6 digits of the code.';
     authError.classList.add('show');
     return;
   }
@@ -361,7 +458,7 @@ if (profileUsername) {
 onAuthStateChanged(auth, async (user) => {
   if(user){
     const label = user.email ? user.email.split('@')[0] : (user.phoneNumber || 'Account');
-    navAuthBtn.textContent = `Sign Out (${label})`;
+    navAuthBtn.textContent = `Log Out (${label})`;
 
     try{
       const userDoc = await getDoc(doc(db, 'users', user.uid));

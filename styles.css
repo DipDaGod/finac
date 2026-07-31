@@ -581,6 +581,33 @@ footer{ border-top:1px solid var(--rule); padding: clamp(32px,5vw,48px) 0; font-
 }
 #recaptcha-container{ position:absolute; visibility:hidden; }
 
+/* OTP — six-box code entry */
+.otp-boxes{
+  display:flex;
+  gap:8px;
+  margin-bottom:6px;
+}
+.otp-box{
+  width:100%;
+  aspect-ratio:1/1;
+  text-align:center;
+  font-family:var(--font-body);
+  font-size:1.3rem;
+  font-weight:700;
+  color:var(--text);
+  background:var(--bg-deep);
+  border:1px solid var(--rule);
+  border-radius:4px;
+  padding:0;
+  transition: border-color .12s ease, transform .1s ease;
+}
+.otp-box:focus{
+  outline:none;
+  border-color:var(--stamp);
+  transform:scale(1.04);
+}
+.otp-box.filled{ border-color:var(--growth); }
+
 /* username availability status */
 .username-status{
   font-family:var(--font-ledger);
