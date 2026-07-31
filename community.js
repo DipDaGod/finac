@@ -59,14 +59,26 @@ function createMemberCard(member){
 
 function renderMembers(){
   const term = memberSearch.value.trim().toLowerCase().replace(/^@/, '');
+  clearMemberSearch.hidden = !memberSearch.value;
+
+  if(!term){
+    memberResults.replaceChildren();
+    memberEmpty.hidden = false;
+    memberEmpty.textContent = 'Start typing to find a registered member.';
+    memberCount.textContent = members.length
+      ? `Search ${members.length} registered ${members.length === 1 ? 'member' : 'members'}`
+      : 'No registered members yet';
+    return;
+  }
+
   const visibleMembers = members.filter((member) => {
     const name = (member.fullName || '').toLowerCase();
     const username = (member.username || '').toLowerCase();
-    return !term || name.includes(term) || username.includes(term);
+    return name.includes(term) || username.includes(term);
   });
   memberResults.replaceChildren(...visibleMembers.map(createMemberCard));
   memberEmpty.hidden = visibleMembers.length !== 0;
-  clearMemberSearch.hidden = !memberSearch.value;
+  memberEmpty.textContent = 'No members match that search yet.';
   memberCount.textContent = term
     ? `${visibleMembers.length} of ${members.length} members`
     : `${members.length} registered ${members.length === 1 ? 'member' : 'members'}`;

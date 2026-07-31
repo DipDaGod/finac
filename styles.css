@@ -843,7 +843,7 @@ footer{ border-top:1px solid var(--rule); padding: clamp(32px,5vw,48px) 0; font-
   align-items:flex-start;
   justify-content:space-between;
   gap:18px;
-  margin-bottom:18px;
+  margin:18px 0;
 }
 .directory-kicker{
   font-family:var(--font-ledger);
@@ -904,7 +904,7 @@ footer{ border-top:1px solid var(--rule); padding: clamp(32px,5vw,48px) 0; font-
   cursor:pointer;
 }
 .clear-search:hover{ text-decoration:underline; }
-.member-results{ display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:10px; margin-top:16px; }
+.member-results:not(:empty){ display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:10px; margin-top:16px; }
 .member-card{
   display:flex;
   align-items:center;

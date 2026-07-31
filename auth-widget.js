@@ -37,6 +37,7 @@ const ERROR_MESSAGES = {
   'auth/user-not-found': 'No account found with that email.',
   'auth/invalid-credential': 'Email or password is incorrect.',
   'auth/email-already-in-use': 'That email is already registered — try signing in instead.',
+  'auth/account-exists-with-different-credential': 'This email already uses another sign-in method. Log in with that method first.',
   'auth/weak-password': 'Password should be at least 6 characters.',
   'auth/invalid-email': 'That email address looks invalid.',
   'auth/too-many-requests': 'Too many attempts. Please wait a moment and try again.',
@@ -164,7 +165,7 @@ function setMethod(next){
   if(emailActive){
     modalSub.textContent = mode === 'signin' ? 'Welcome back — pick up where you left off.' : 'Join the Finac community in a few seconds.';
   } else {
-    modalSub.textContent = 'We\u2019ll text you a one-time code — no password needed.';
+    modalSub.textContent = 'We\u2019ll text a one-time code. If this number is registered, we\u2019ll log you in.';
   }
 }
 
@@ -192,7 +193,13 @@ authForm.addEventListener('submit', async (e) => {
     }
     closeModal();
   } catch(err){
-    authError.textContent = friendlyError(err);
+    if(mode === 'signup' && err.code === 'auth/email-already-in-use'){
+      setMode('signin');
+      authError.textContent = 'This email already has a Finac account. Enter your password to log in.';
+      document.getElementById('authPassword').focus();
+    } else {
+      authError.textContent = friendlyError(err);
+    }
     authError.classList.add('show');
   } finally {
     authSubmitBtn.disabled = false;
@@ -201,12 +208,16 @@ authForm.addEventListener('submit', async (e) => {
 
 googleBtn.addEventListener('click', async () => {
   authError.classList.remove('show');
+  googleBtn.disabled = true;
   try{
+    // Existing Google users are signed in automatically; first-time users complete a profile next.
     await signInWithPopup(auth, googleProvider);
     closeModal();
   } catch(err){
     authError.textContent = friendlyError(err);
     authError.classList.add('show');
+  } finally {
+    googleBtn.disabled = false;
   }
 });
 
@@ -286,7 +297,7 @@ sendCodeBtn.addEventListener('click', async () => {
     const verifier = ensureRecaptcha();
     confirmationResult = await signInWithPhoneNumber(auth, phone, verifier);
     otpSection.style.display = 'block';
-    phoneStepHint.textContent = `Code sent to ${phone}.`;
+    phoneStepHint.textContent = `Code sent to ${phone}. Enter it to continue or log in.`;
     clearOtpBoxes();
     otpBoxes[0].focus();
   } catch(err){

@@ -40,6 +40,12 @@
     <div class="wrap">
 
       <section class="member-directory" aria-labelledby="memberDirectoryTitle">
+        <label class="member-search" for="memberSearch">
+          <span class="sr-only">Search registered members</span>
+          <span class="search-icon" aria-hidden="true">⌕</span>
+          <input id="memberSearch" type="search" placeholder="Search name or @username" autocomplete="off" />
+          <button type="button" id="clearMemberSearch" class="clear-search" aria-label="Clear member search" hidden>Clear</button>
+        </label>
         <div class="directory-heading">
           <div>
             <p class="directory-kicker">Member directory</p>
@@ -48,14 +54,8 @@
           </div>
           <p class="member-count" id="memberCount" aria-live="polite">Loading members…</p>
         </div>
-        <label class="member-search" for="memberSearch">
-          <span class="sr-only">Search registered members</span>
-          <span class="search-icon" aria-hidden="true">⌕</span>
-          <input id="memberSearch" type="search" placeholder="Search name or @username" autocomplete="off" />
-          <button type="button" id="clearMemberSearch" class="clear-search" aria-label="Clear member search" hidden>Clear</button>
-        </label>
         <div class="member-results" id="memberResults" aria-live="polite" aria-busy="true"></div>
-        <p class="member-empty" id="memberEmpty" hidden>No members match that search yet.</p>
+        <p class="member-empty" id="memberEmpty">Start typing to find a registered member.</p>
       </section>
 
       <div class="composer-box" id="composerBox">
