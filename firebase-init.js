@@ -10,12 +10,13 @@ import { getStorage } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-
 // ⚠️ REPLACE THIS with your own Firebase project config.
 // Firebase console → Project Settings → General → Your apps → SDK setup and configuration
 const firebaseConfig = {
-  apiKey: "YOUR_API_KEY",
-  authDomain: "YOUR_PROJECT.firebaseapp.com",
-  projectId: "YOUR_PROJECT_ID",
-  storageBucket: "YOUR_PROJECT.appspot.com",
-  messagingSenderId: "YOUR_SENDER_ID",
-  appId: "YOUR_APP_ID"
+  apiKey: "AIzaSyAj7SnqREyOVemzQpoyigq0eizOQS-NKkE",
+  authDomain: "confluence-b7573.firebaseapp.com",
+  projectId: "confluence-b7573",
+  storageBucket: "confluence-b7573.firebasestorage.app",
+  messagingSenderId: "617110637295",
+  appId: "1:617110637295:web:0517b9e205f6fea6fd691a",
+  measurementId: "G-QPXP1S0VBZ"
 };
 
 export const app = initializeApp(firebaseConfig);
