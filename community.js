@@ -4,7 +4,7 @@
 import { auth, db } from "./firebase-init.js";
 import { openAuthModal } from "./auth-widget.js";
 import {
-  addDoc, collection, limit, onSnapshot, orderBy, query, serverTimestamp
+  addDoc, collection, doc, getDoc, limit, onSnapshot, orderBy, query, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const composerLocked = document.getElementById('composerLocked');
@@ -109,9 +109,14 @@ postForm.addEventListener('submit', async (event) => {
   const user = auth.currentUser;
   if(!text || !user) return;
   try {
+    const profile = await getDoc(doc(db, 'users', user.uid));
+    const author = profile.exists() ? profile.data() : {};
     await addDoc(collection(db, 'communityPosts'), {
       text,
       uid:user.uid,
+      fullName:author.fullName || user.displayName || null,
+      username:author.username || null,
+      photoURL:author.photoURL || user.photoURL || null,
       createdAt:serverTimestamp()
     });
     postText.value = '';
