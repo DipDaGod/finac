@@ -120,12 +120,14 @@ let mode = 'signin';
 let method = 'email';
 let confirmationResult = null;
 let recaptchaVerifier = null;
+let authModalSession = 0;
 
 export function openAuthModal(){
   modalOverlay.classList.add('open');
   authError.classList.remove('show');
 }
 function closeModal(){
+  authModalSession += 1;
   modalOverlay.classList.remove('open');
   authForm.reset();
   phoneForm.reset();
@@ -133,6 +135,10 @@ function closeModal(){
   clearOtpBoxes();
   phoneStepHint.textContent = '';
   confirmationResult = null;
+  if(recaptchaVerifier){
+    recaptchaVerifier.clear();
+    recaptchaVerifier = null;
+  }
 }
 function setMode(next){
   mode = next;
@@ -293,9 +299,12 @@ sendCodeBtn.addEventListener('click', async () => {
   const phone = check.value;
   sendCodeBtn.disabled = true;
   sendCodeBtn.textContent = 'Sending…';
+  const requestSession = authModalSession;
   try{
     const verifier = ensureRecaptcha();
-    confirmationResult = await signInWithPhoneNumber(auth, phone, verifier);
+    const result = await signInWithPhoneNumber(auth, phone, verifier);
+    if(requestSession !== authModalSession || !modalOverlay.classList.contains('open')) return;
+    confirmationResult = result;
     otpSection.style.display = 'block';
     phoneStepHint.textContent = `Code sent to ${phone}. Enter it to continue or log in.`;
     clearOtpBoxes();
@@ -351,6 +360,36 @@ const profileSetupError = document.getElementById('profileSetupError');
 const profileSaveBtn = document.getElementById('profileSaveBtn');
 const profilePhotoFile = document.getElementById('profilePhotoFile');
 const profileAvatarPreview = document.getElementById('profileAvatarPreview');
+
+function closeProfileSetup(){
+  if(!profileModalOverlay) return;
+  if(usernameCheckTimer) clearTimeout(usernameCheckTimer);
+  profileModalOverlay.classList.remove('open');
+  profileSetupError.classList.remove('show');
+  profileForm.reset();
+  profileUsernameStatus.textContent = '';
+  profileUsernameStatus.className = 'username-status';
+  if(profileAvatarPreview) profileAvatarPreview.innerHTML = '?';
+}
+
+if(profileModalOverlay){
+  const profileClose = document.createElement('button');
+  profileClose.type = 'button';
+  profileClose.className = 'modal-close';
+  profileClose.setAttribute('aria-label', 'Close profile setup');
+  profileClose.innerHTML = '&times;';
+  profileModalOverlay.querySelector('.modal-box').appendChild(profileClose);
+  profileClose.addEventListener('click', closeProfileSetup);
+  profileModalOverlay.addEventListener('click', (event) => {
+    if(event.target === profileModalOverlay) closeProfileSetup();
+  });
+}
+
+document.addEventListener('keydown', (event) => {
+  if(event.key !== 'Escape') return;
+  if(modalOverlay.classList.contains('open')) closeModal();
+  else if(profileModalOverlay && profileModalOverlay.classList.contains('open')) closeProfileSetup();
+});
 
 if (profilePhotoFile) {
   profilePhotoFile.addEventListener('change', () => {
@@ -454,7 +493,7 @@ if (profileUsername) {
         streak: 0,
         createdAt: serverTimestamp()
       });
-      profileModalOverlay.classList.remove('open');
+      closeProfileSetup();
     } catch(err){
       profileSetupError.textContent = friendlyError(err);
       profileSetupError.classList.add('show');
