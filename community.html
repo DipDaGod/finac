@@ -15,7 +15,6 @@
   <div class="nav">
     <a href="index.html" class="brand">
       <img src="logo_nobg.webp" alt="Finac logo" class="seal-mini" />
-      FINAC
     </a>
     <button class="menu-toggle" id="menuToggle" aria-label="Toggle navigation">☰</button>
     <nav class="links" id="navLinks">
@@ -39,6 +38,25 @@
 
   <section>
     <div class="wrap">
+
+      <section class="member-directory" aria-labelledby="memberDirectoryTitle">
+        <div class="directory-heading">
+          <div>
+            <p class="directory-kicker">Member directory</p>
+            <h2 id="memberDirectoryTitle">Find people on Finac</h2>
+            <p>Search every registered member by name or username.</p>
+          </div>
+          <p class="member-count" id="memberCount" aria-live="polite">Loading members…</p>
+        </div>
+        <label class="member-search" for="memberSearch">
+          <span class="sr-only">Search registered members</span>
+          <span class="search-icon" aria-hidden="true">⌕</span>
+          <input id="memberSearch" type="search" placeholder="Search name or @username" autocomplete="off" />
+          <button type="button" id="clearMemberSearch" class="clear-search" aria-label="Clear member search" hidden>Clear</button>
+        </label>
+        <div class="member-results" id="memberResults" aria-live="polite" aria-busy="true"></div>
+        <p class="member-empty" id="memberEmpty" hidden>No members match that search yet.</p>
+      </section>
 
       <div class="composer-box" id="composerBox">
         <div class="locked-msg" id="composerLocked">
@@ -65,7 +83,7 @@
   <div class="wrap">
     <div class="footer-grid">
       <div>
-        <span class="brand"><img src="logo_nobg.webp" alt="Finac logo" class="seal-mini" /> FINAC</span>
+        <span class="brand"><img src="logo_nobg.webp" alt="Finac logo" class="seal-mini" /></span>
         <p style="margin:8px 0 0; max-width:36ch;">A project by Lakshmipat Singhania Academy (LSA).<br>Dhairya Khetan &middot; Aarav Agarwal</p>
       </div>
       <div class="disclaimer-box">
