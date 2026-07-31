@@ -3,7 +3,7 @@
 
 import { auth, db } from './firebase-init.js';
 import { openAuthModal } from './auth-widget.js';
-import { addDoc, collection, limit, onSnapshot, orderBy, query, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { addDoc, collection, doc, getDoc, limit, onSnapshot, orderBy, query, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 const symbols = ['AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL'];
 const fallbackQuotes = {
@@ -90,7 +90,7 @@ function renderPost(post){
   const initial = label.charAt(0).toUpperCase();
   const date = post.createdAt?.toDate?.();
   const time = date ? new Intl.DateTimeFormat('en', { month:'short', day:'numeric' }).format(date) : 'Just now';
-  article.innerHTML = `<div class="dash-post-avatar"></div><div><div class="dash-post-meta"><b></b><span></span><time></time></div><p></p><div class="dash-post-actions">♡ Discuss&nbsp;&nbsp;&nbsp;↗ Share&nbsp;&nbsp;&nbsp;⌑ Save</div></div>`;
+  article.innerHTML = `<div class="dash-post-avatar"></div><div><div class="dash-post-meta"><b></b><span></span><time></time></div><p></p><div class="dash-trade-slot"></div><div class="dash-post-actions">♡ Discuss&nbsp;&nbsp;&nbsp;↗ Share&nbsp;&nbsp;&nbsp;⌑ Save</div></div>`;
   const avatar = article.querySelector('.dash-post-avatar');
   if(post.photoURL){
     const image = document.createElement('img'); image.src = post.photoURL; image.alt = ''; avatar.appendChild(image);
@@ -99,30 +99,194 @@ function renderPost(post){
   article.querySelector('.dash-post-meta span').textContent = `@${post.username || 'member'}`;
   article.querySelector('time').textContent = time;
   article.querySelector('p').textContent = post.text || '';
+
+  if(post.type === 'trade' && post.ticker){
+    const pnlPositive = !String(post.pnl || '').trim().startsWith('-');
+    const slot = article.querySelector('.dash-trade-slot');
+    slot.innerHTML = `
+      <div class="dash-trade-card">
+        <div class="dash-trade-ticker">$${post.ticker}</div>
+        <div class="dash-trade-prices">
+          <div><span>ENTRY</span><b></b></div>
+          <div class="dash-trade-arrow">→</div>
+          <div><span>EXIT</span><b></b></div>
+          <strong class="${pnlPositive ? 'dash-positive' : 'dash-negative'}"></strong>
+        </div>
+      </div>`;
+    slot.querySelectorAll('.dash-trade-prices > div > b')[0].textContent = post.entry || '—';
+    slot.querySelectorAll('.dash-trade-prices > div > b')[1].textContent = post.exit || '—';
+    slot.querySelector('strong').textContent = post.pnl || '';
+  }
   return article;
 }
 
-onSnapshot(query(collection(db, 'communityPosts'), orderBy('createdAt', 'desc'), limit(20)), (snapshot) => {
-  if(snapshot.empty){
+let allPosts = [];
+function renderFeed(posts){
+  if(!posts.length){
     dashboardFeed.innerHTML = '<p class="dash-empty">No community posts yet. Be the first to share an insight.</p>';
     return;
   }
-  dashboardFeed.replaceChildren(...snapshot.docs.map((entry) => renderPost(entry.data())));
+  dashboardFeed.replaceChildren(...posts.map(renderPost));
+}
+
+onSnapshot(query(collection(db, 'communityPosts'), orderBy('createdAt', 'desc'), limit(30)), (snapshot) => {
+  allPosts = snapshot.docs.map((entry) => entry.data());
+  applySearchFilter();
 }, (error) => {
   console.error('Dashboard feed failed:', error.message);
   dashboardFeed.innerHTML = '<p class="dash-empty">The community feed is unavailable right now.</p>';
 });
 
-dashboardComposeButton.addEventListener('click', () => {
-  if(!auth.currentUser){ openAuthModal(); return; }
-  window.location.href = 'community.html';
+// The dashboard search box doubles as the site-wide search — it filters the
+// live feed by post text, author name, or username (this replaces the member
+// search that used to live on the now-removed community page).
+function applySearchFilter(){
+  const term = dashboardSearch.value.trim().toLowerCase();
+  if(!term){ renderFeed(allPosts); return; }
+  const filtered = allPosts.filter((post) => {
+    const haystack = `${post.text || ''} ${post.fullName || ''} ${post.username || ''} ${post.ticker || ''}`.toLowerCase();
+    return haystack.includes(term);
+  });
+  if(!filtered.length){
+    dashboardFeed.innerHTML = '<p class="dash-empty">No posts match your search.</p>';
+  } else {
+    dashboardFeed.replaceChildren(...filtered.map(renderPost));
+  }
+}
+dashboardSearch.addEventListener('input', applySearchFilter);
+
+// --- Compose modal: New Post / Log Trade ---
+const composeModalOverlay = document.getElementById('composeModalOverlay');
+const composeClose = document.getElementById('composeClose');
+const composeCancel = document.getElementById('composeCancel');
+const composeForm = document.getElementById('composeForm');
+const composeText = document.getElementById('composeText');
+const composeAvatar = document.getElementById('composeAvatar');
+const composeError = document.getElementById('composeError');
+const composeCount = document.getElementById('composeCount');
+const composeTabPost = document.getElementById('composeTabPost');
+const composeTabTrade = document.getElementById('composeTabTrade');
+const composeTradeFields = document.getElementById('composeTradeFields');
+const composeSubmitBtn = document.getElementById('composeSubmitBtn');
+const composeHashtags = document.getElementById('composeHashtags');
+const tradeTicker = document.getElementById('tradeTicker');
+const tradeEntry = document.getElementById('tradeEntry');
+const tradeExit = document.getElementById('tradeExit');
+const tradePnl = document.getElementById('tradePnl');
+const headerShareBtn = document.getElementById('headerShareBtn');
+
+let composeMode = 'post';
+
+function setComposeMode(mode){
+  composeMode = mode;
+  composeTabPost.classList.toggle('active', mode === 'post');
+  composeTabTrade.classList.toggle('active', mode === 'trade');
+  composeTradeFields.style.display = mode === 'trade' ? 'grid' : 'none';
+  composeText.placeholder = mode === 'trade'
+    ? 'Describe your trade — entry, thesis, and what you learned…'
+    : 'Share a market insight, win, or observation…';
+  composeSubmitBtn.textContent = mode === 'trade' ? 'Post Trade' : 'Publish';
+}
+composeTabPost.addEventListener('click', () => setComposeMode('post'));
+composeTabTrade.addEventListener('click', () => setComposeMode('trade'));
+
+composeHashtags.addEventListener('click', (event) => {
+  const chip = event.target.closest('.hashtag-chip');
+  if(!chip) return;
+  const tag = chip.textContent.trim();
+  const needsSpace = composeText.value && !composeText.value.endsWith(' ');
+  composeText.value = `${composeText.value}${needsSpace ? ' ' : ''}${tag} `.slice(0, 280);
+  composeText.dispatchEvent(new Event('input'));
+  composeText.focus();
 });
 
-dashboardSearch.addEventListener('keydown', (event) => {
-  if(event.key !== 'Enter') return;
-  const term = dashboardSearch.value.trim();
-  if(!term) return;
-  window.location.href = `community.html?search=${encodeURIComponent(term)}`;
+composeText.addEventListener('input', () => {
+  composeCount.textContent = 280 - composeText.value.length;
+});
+
+function closeCompose(){
+  composeModalOverlay.classList.remove('open');
+}
+composeClose.addEventListener('click', closeCompose);
+composeCancel.addEventListener('click', closeCompose);
+composeModalOverlay.addEventListener('click', (event) => {
+  if(event.target === composeModalOverlay) closeCompose();
+});
+
+async function openCompose(){
+  if(!auth.currentUser){ openAuthModal(); return; }
+  composeError.classList.remove('show');
+  composeForm.reset();
+  composeCount.textContent = '280';
+  setComposeMode('post');
+  composeAvatar.textContent = '?';
+  composeAvatar.innerHTML = '';
+  try{
+    const profileSnap = await getDoc(doc(db, 'users', auth.currentUser.uid));
+    const profile = profileSnap.exists() ? profileSnap.data() : {};
+    const label = profile.fullName || profile.username || auth.currentUser.email || 'F';
+    if(profile.photoURL){
+      const image = document.createElement('img'); image.src = profile.photoURL; image.alt = '';
+      composeAvatar.appendChild(image);
+    } else {
+      composeAvatar.textContent = label.charAt(0).toUpperCase();
+    }
+  } catch(error){
+    console.error('Could not load profile for composer:', error.message);
+    composeAvatar.textContent = (auth.currentUser.email || 'F').charAt(0).toUpperCase();
+  }
+  composeModalOverlay.classList.add('open');
+}
+
+dashboardComposeButton.addEventListener('click', openCompose);
+headerShareBtn.addEventListener('click', openCompose);
+
+composeForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const user = auth.currentUser;
+  if(!user) return;
+  const text = composeText.value.trim();
+  if(!text){
+    composeError.textContent = 'Write something before posting.';
+    composeError.classList.add('show');
+    return;
+  }
+  if(composeMode === 'trade' && !tradeTicker.value.trim()){
+    composeError.textContent = 'Add a ticker for the trade.';
+    composeError.classList.add('show');
+    return;
+  }
+  composeError.classList.remove('show');
+  composeSubmitBtn.disabled = true;
+  const originalLabel = composeSubmitBtn.textContent;
+  composeSubmitBtn.textContent = 'Posting…';
+  try{
+    const profileSnap = await getDoc(doc(db, 'users', user.uid));
+    const author = profileSnap.exists() ? profileSnap.data() : {};
+    const payload = {
+      text,
+      uid: user.uid,
+      fullName: author.fullName || user.displayName || null,
+      username: author.username || null,
+      photoURL: author.photoURL || user.photoURL || null,
+      createdAt: serverTimestamp()
+    };
+    if(composeMode === 'trade'){
+      payload.type = 'trade';
+      payload.ticker = tradeTicker.value.trim().toUpperCase();
+      payload.entry = tradeEntry.value.trim();
+      payload.exit = tradeExit.value.trim();
+      payload.pnl = tradePnl.value.trim();
+    }
+    await addDoc(collection(db, 'communityPosts'), payload);
+    closeCompose();
+  } catch(error){
+    composeError.textContent = error.message || 'Could not publish — try again.';
+    composeError.classList.add('show');
+  } finally {
+    composeSubmitBtn.disabled = false;
+    composeSubmitBtn.textContent = originalLabel;
+  }
 });
 
 renderNews(fallbackNews);

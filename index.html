@@ -12,15 +12,15 @@
 <body class="dashboard-page">
   <div class="dash-ticker" aria-label="Market ticker"><div id="tickerTape" class="dash-ticker-track">Loading market pulse…</div></div>
   <header class="dash-header">
-    <a href="index.html" class="dash-brand" aria-label="Finac home"><span class="dash-brand-mark" aria-hidden="true">↗</span><span>Finac</span></a>
+    <a href="index.html" class="dash-brand" aria-label="Finac home"><img src="logo.webp" alt="Finac" class="dash-brand-logo" /></a>
     <label class="dash-search"><span aria-hidden="true">⌕</span><input id="dashboardSearch" type="search" placeholder="Search conversations, tickers, people…" /><span class="dash-key">/</span></label>
-    <div class="dash-actions"><a href="community.html" class="dash-share">＋ Share insight</a><button id="navAuthBtn" class="dash-account">Join Finac</button></div>
+    <div class="dash-actions"><button type="button" id="headerShareBtn" class="dash-share">＋ Share insight</button><button id="navAuthBtn" class="dash-account">Join Finac</button></div>
   </header>
 
   <main class="dash-layout">
     <aside class="dash-sidebar" aria-label="Primary navigation">
       <nav class="dash-nav">
-        <a class="active" href="index.html"><span>▦</span> Feed</a><a href="#marketPulse"><span>↗</span> Market brief</a><a href="#watchlist"><span>☆</span> Watchlist</a><a href="community.html"><span>◌</span> Community</a><a href="blog.html"><span>▤</span> Research</a><a href="profile.html"><span>◉</span> My profile</a>
+        <a class="active" href="index.html"><span>▦</span> Feed</a><a href="#marketPulse"><span>↗</span> Market brief</a><a href="#watchlist"><span>☆</span> Watchlist</a><a href="blog.html"><span>▤</span> Research</a><a href="profile.html"><span>◉</span> My profile</a>
       </nav>
       <section class="dash-watchlist" id="watchlist" aria-labelledby="watchlistTitle"><p id="watchlistTitle">WATCHLIST</p><div id="watchlistRows" class="dash-watchlist-rows"></div></section>
     </aside>
@@ -99,6 +99,59 @@
       <span id="toggleText">Don't have an account?</span>
       <button id="toggleModeBtn">Sign Up</button>
     </div>
+  </div>
+</div>
+
+<!-- COMPOSE MODAL (New Post / Log Trade) -->
+<div class="modal-overlay" id="composeModalOverlay">
+  <div class="modal-box compose-box">
+    <button class="modal-close" id="composeClose" aria-label="Close">&times;</button>
+    <div class="compose-tabs">
+      <button type="button" id="composeTabPost" class="compose-tab active">New Post</button>
+      <button type="button" id="composeTabTrade" class="compose-tab">Log Trade</button>
+    </div>
+    <div class="auth-error" id="composeError"></div>
+    <form id="composeForm">
+      <div class="compose-row">
+        <div class="dash-avatar" id="composeAvatar">?</div>
+        <textarea id="composeText" rows="3" maxlength="280" placeholder="Share a market insight, win, or observation…" required></textarea>
+      </div>
+
+      <div class="trade-grid" id="composeTradeFields" style="display:none;">
+        <div class="trade-field">
+          <label>Ticker</label>
+          <input type="text" id="tradeTicker" placeholder="AAPL" />
+        </div>
+        <div class="trade-field">
+          <label>Entry</label>
+          <input type="text" id="tradeEntry" placeholder="$150.00" />
+        </div>
+        <div class="trade-field">
+          <label>Exit</label>
+          <input type="text" id="tradeExit" placeholder="$175.00" />
+        </div>
+        <div class="trade-field">
+          <label>P&L</label>
+          <input type="text" id="tradePnl" placeholder="+$2,500" />
+        </div>
+      </div>
+
+      <div class="compose-hashtags" id="composeHashtags">
+        <button type="button" class="hashtag-chip">#Gains</button>
+        <button type="button" class="hashtag-chip">#MacroView</button>
+        <button type="button" class="hashtag-chip">#DCA</button>
+        <button type="button" class="hashtag-chip">#OptionsFlow</button>
+        <button type="button" class="hashtag-chip">#LessonsLearned</button>
+      </div>
+
+      <div class="compose-footer">
+        <span class="compose-count" id="composeCount">280</span>
+        <div class="compose-actions">
+          <button type="button" class="btn-outline" id="composeCancel">Cancel</button>
+          <button type="submit" class="btn-stamp" id="composeSubmitBtn">Publish</button>
+        </div>
+      </div>
+    </form>
   </div>
 </div>
 
