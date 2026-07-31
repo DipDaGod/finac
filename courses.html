@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-<title>Blog — Finac</title>
+<title>Courses — Finac</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;1,9..144,500&family=Special+Elite&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -19,7 +19,7 @@
     <button class="menu-toggle" id="menuToggle" aria-label="Toggle navigation">☰</button>
     <nav class="links" id="navLinks">
       <a href="index.html">Home</a>
-      <a href="blog.html" class="active">Blog</a>
+      <a href="courses.html" class="active">Courses</a>
       <a href="profile.html">Profile</a>
       <button id="navAuthBtn" class="nav-cta">Join Finac</button>
     </nav>
@@ -29,32 +29,21 @@
 <main>
   <div class="page-hero">
     <div class="wrap">
-      <span class="eyebrow">Fol. 04 — Blog</span>
-      <h1 class="page-title">Community blogs & articles</h1>
-      <p class="lede">Real write-ups from real investors and learners. Sign in to publish your own — anyone can read.</p>
+      <span class="eyebrow">Fol. 04 — Courses</span>
+      <h1 class="page-title">Courses from the community</h1>
+      <p class="lede">Structured lessons from traders who've been through it. Only trusted traders can list a course — everyone else can browse and enroll.</p>
     </div>
   </div>
 
   <section>
     <div class="wrap">
 
-      <div class="composer-box" id="composerBox">
-        <div class="locked-msg" id="composerLocked">
-          <p style="font-family:var(--font-ledger); color:var(--text-soft); font-size:0.9rem; margin:0 0 14px;">Sign in to publish an article.</p>
-          <button class="btn-stamp" id="composerSigninBtn">Log In / Sign Up</button>
-        </div>
-        <form id="postForm" class="composer-form" style="display:none;">
-          <input type="text" id="postTitle" maxlength="90" placeholder="Article title" required />
-          <textarea id="postBody" rows="5" maxlength="2000" placeholder="Write your article..." required></textarea>
-          <div style="display:flex; justify-content:flex-end;">
-            <button type="submit" class="btn-stamp">Publish Article</button>
-          </div>
-        </form>
+      <div class="courses-toolbar">
+        <p class="courses-count" id="coursesCount">3 courses available</p>
+        <button type="button" class="btn-stamp" id="addCourseBtn">+ Add a Course</button>
       </div>
 
-      <div class="blog-list" id="blogList">
-        <p class="feed-empty" id="blogEmpty">No articles yet — be the first to publish one.</p>
-      </div>
+      <div class="course-grid" id="courseGrid"></div>
 
     </div>
   </section>
@@ -166,7 +155,18 @@
   </div>
 </div>
 
+<!-- TRUSTED TRADER GATE (shown when anyone tries to list a course) -->
+<div class="modal-overlay" id="courseGateModalOverlay">
+  <div class="modal-box course-gate-box">
+    <button class="modal-close" id="courseGateClose" aria-label="Close">&times;</button>
+    <h3>Trusted traders only</h3>
+    <p class="modal-sub">You must be a trusted trader to enlist courses.</p>
+    <p style="margin:0 0 22px; color:var(--muted); font-size:.88rem; line-height:1.6;">Trusted trader status is earned through a track record on Finac — verified trades, consistent activity, and good standing with the community. Once you qualify, course listing will unlock right here.</p>
+    <button type="button" class="btn-stamp" id="courseGateOkBtn" style="width:100%;">Got it</button>
+  </div>
+</div>
+
 <script type="module" src="auth-widget.js"></script>
-<script type="module" src="blog.js"></script>
+<script type="module" src="courses.js"></script>
 </body>
 </html>
